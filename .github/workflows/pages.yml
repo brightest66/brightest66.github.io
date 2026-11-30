@@ -1,0 +1,59 @@
+name: Update stars and deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out site
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Test repository star updates
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Prepare static site
+        run: |
+          mkdir _site
+          cp .nojekyll index.html *.css *.js _site/
+          cp -R assets _site/assets
+
+      - name: Refresh GitHub star counts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/update_repository_stars.py _site/index.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
