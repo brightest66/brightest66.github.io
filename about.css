@@ -10,7 +10,7 @@
 }
 
 .about-section::before {
-  content: none;
+  content: "";
 }
 
 .about-section h2 {
